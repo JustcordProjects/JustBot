@@ -27,6 +27,10 @@ import askCmd from '@/cmd/utilities/ask.ts';
 import User, { CooldownWaiting } from '@/apis/db/user.ts';
 import { isCommandDisallowed } from '@/util/cmd/is-disallowed.ts';
 
+import { InferenceClient } from "@huggingface/inference";
+
+const hf_client = new InferenceClient(Deno.env.get("JB_IMAGE_GEN_API_KEY"));
+
 // NOTE: duplicated logic with src/features/.../make-command-api.ts
 //       it's only 4 lines anyway so maybe it's not a big deal.
 async function checkImageGenCooldown(member: dsc.GuildMember) {
@@ -287,26 +291,14 @@ export async function executeAsk(msg: dsc.Message, question: string, contextMsgs
             new User(msg.author.id).cooldowns.set('image-gen', Date.now());
 
             try {
-                const api_shit = 'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell';
-                const shit_headers = {
-                    'Authorization': `Bearer ${Deno.env.get('JB_IMAGE_GEN_API_KEY')}`,
-                    'Content-Type': 'application/json'
-                };
-                const shit_body = {
-                    inputs: args.prompt,
-                    parameters: getImageResolution(args.resolution)
-                };
-                const fetched_slop = await fetch(api_shit, { headers: shit_headers, body: JSON.stringify(shit_body), method: 'POST' });
-                const fetched_txt = await fetched_slop.bytes();
+                const imageBlob = await hf_client.textToImage({
+                  model: "black-forest-labs/FLUX.1-schnell",
+                  inputs: args.prompt,
+                  parameters: { ...getImageResolution(args.resolution) },
+                }, {outputType: "blob"});
 
-                const decoded = new TextDecoder().decode(fetched_txt).trim();
-                if (decoded.startsWith('{') && decoded.endsWith('}')) {
-                    logError('stdwarn', new Error(decoded), 'Image generation API');
-                    return { error: JSON.stringify(decoded) };
-                }
-
-                const attachment = new dsc.AttachmentBuilder(Buffer.from(fetched_txt), {
-                    name: 'image.png'
+                const attachment = new dsc.AttachmentBuilder(Buffer.from(await imageBlob.arrayBuffer()), {
+                  name: 'image.png'
                 });
                 attachments.push(attachment);
 
