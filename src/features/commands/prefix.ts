@@ -55,6 +55,7 @@ async function tempReaction(msg: dsc.Message, reaction: string) {
 
 async function prefixCommandsMessageHandler(msg: dsc.OmitPartialGroupDMChannel<dsc.Message<boolean>>) {
     if (!(msg instanceof dsc.Message)) return;
+    if (msg.author.bot || msg.webhookId) return;
 
     const content = msg.content.trimStart();
 

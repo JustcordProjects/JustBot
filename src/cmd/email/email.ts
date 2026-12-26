@@ -32,6 +32,10 @@ function parseEmailMessage(input: string): { subject: string; content: string } 
     return { subject, content };
 }
 
+function escapeHtml(text: string): string {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 export default {
     name: 'email',
     description: {
@@ -57,7 +61,7 @@ export default {
     permissions: CommandPermissions.everyone(),
 
     async execute(api) {
-        const receiver = api.getTypedArg('receiver', 'string')?.value!;
+        const receiver = api.getTypedArg('receiver', 'string')?.value!.trim().toLowerCase();
         const contentArg = api.getTypedArg('content', 'string')?.value!;
 
         const COOLDOWN_MS = 10 * 60 * 1000;
@@ -80,6 +84,10 @@ export default {
             );
         }
 
+        if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(receiver)) {
+            return api.log.replyError(api, 'Zły adres', 'Podaj jeden poprawny adres e-mail.');
+        }
+
         const ddrow = await db.selectOne(
             'SELECT 1 FROM email_blacklist WHERE email = ? LIMIT 1',
             [
@@ -98,7 +106,7 @@ export default {
         const drow = await db.selectOne(
             'SELECT 1 FROM email_security WHERE enabled_domain = ? LIMIT 1',
             [
-                receiver.split('@')[1] ?? 'hashcat.dev',
+                receiver.split('@')[1],
             ],
         );
 
@@ -168,9 +176,9 @@ export default {
                 content += `\n\n${signature}`;
             }
 
-            content += `\n\n<p style="font-size:10px;display:block;">EN: This message was sent automatically, because Discord user @${api.invoker.user.username} (id: ${api.invoker.id}) used the \`${cfg.commands.prefix}${api.invokedViaAlias}\` command.\nPL: Ta wiadomość została wysłana automatycznie przez bota Discord na skutek wykonania komendy \`${cfg.commands.prefix}${api.invokedViaAlias}\` przez użytkownika Discord @${api.invoker.user.username} (id: ${api.invoker.id}).</p>`;
+            const footer = `<p style="font-size:10px;display:block;">EN: This message was sent automatically, because Discord user @${escapeHtml(api.invoker.user.username)} (id: ${api.invoker.id}) used the \`${escapeHtml(cfg.commands.prefix + api.invokedViaAlias)}\` command.\nPL: Ta wiadomość została wysłana automatycznie przez bota Discord na skutek wykonania komendy \`${escapeHtml(cfg.commands.prefix + api.invokedViaAlias)}\` przez użytkownika Discord @${escapeHtml(api.invoker.user.username)} (id: ${api.invoker.id}).</p>`;
 
-            content = content.replaceAll('\n', '<br>');
+            content = `${footer}<hr>${escapeHtml(content)}`.replaceAll('\n', '<br>');
 
             await email.sendMessage({
                 receiver: receiver,

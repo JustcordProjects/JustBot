@@ -30,6 +30,10 @@ export default {
         const toPay = api.getTypedArg('amount', 'money').value;
         const target = api.getTypedArg('target-user', 'user-mention').value;
 
+        if (!toPay.isPositive()) {
+            return api.log.replyError(api, 'Namieszałeś z kwotą.', 'Podaj kwotę większą od zera!');
+        }
+
         if ((await api.executor.economy.getBalance()).wallet.lessThan(toPay)) {
             return api.log.replyError(api, 'Za mało kasy masz!', "Nie możesz wysłać tylu pieniędzy ponieważ jesteś biedakiem i nie masz.")
         }

@@ -63,7 +63,7 @@ export const onReceivedEmailAction: Action<ReceivedNewEmail> = {
             const emailChannel = await client.channels.fetch(cfg.channels.justbot.email);
             if (emailChannel == null || !emailChannel.isSendable()) return;
 
-            const sender = ctx.email.from?.value?.[0]?.address;
+            const sender = ctx.email.from?.value?.[0]?.address?.trim().toLowerCase();
             const receiver = Array.isArray(ctx.email.to) // arrays have type object, so checking the type doesn't work
                 ? (ctx.email.to satisfies AddressObject[])?.[0]?.value?.[0]?.address
                 : (ctx.email.to == undefined || ctx.email.to == null) // null is of type object btw

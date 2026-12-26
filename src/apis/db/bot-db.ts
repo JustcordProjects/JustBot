@@ -125,6 +125,12 @@ export class BotDatabase {
                 message TEXT NOT NULL
             );
         `);
+
+        try {
+            await this.execSql('CREATE UNIQUE INDEX IF NOT EXISTS uniq_alt ON alternative_accounts(alternative_account)');
+        } catch (e) {
+            output.warn('Nie można utworzyć indeksu uniq_alt, usuń ręcznie duplikaty z alternative_accounts: ' + e);
+        }
     }
 
     // ------------------ low-level helpers ------------------
@@ -182,7 +188,15 @@ export class BotDatabase {
 
     // ------------------ generic utils ------------------
 
-    async transaction<T>(fn: () => Promise<T>): Promise<T> {
+    private transactionQueue: Promise<unknown> = Promise.resolve();
+
+    transaction<T>(fn: () => Promise<T>): Promise<T> {
+        const result = this.transactionQueue.then(() => this.runTransaction(fn));
+        this.transactionQueue = result.catch(() => {});
+        return result;
+    }
+
+    private async runTransaction<T>(fn: () => Promise<T>): Promise<T> {
         await this.execSql('BEGIN');
         try {
             const result = await fn();

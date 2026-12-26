@@ -5,6 +5,7 @@ import { mkMessageReferenceEmbed } from '@/bot/templates/message-reference.ts';
 import { starRepository } from '@/apis/github/github.ts';
 import logError from '@/util/log-error.ts';
 import User from '@/apis/db/user.ts';
+import { canReadChannel } from '@/util/can-read-channel.ts';
 import { cfg } from '@/bot/cfg.ts';
 
 export const basicMsgCreateActions: Action<MessageEventCtx> = {
@@ -42,19 +43,24 @@ export const basicMsgCreateActions: Action<MessageEventCtx> = {
                 const regex = /https?:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/channels\/(\d+)\/(\d+)\/(\d+)/;
                 const match = msg.content.match(regex);
                 if (!match) return;
-                const [, , channelId, messageId] = match;
+                const [, guildId, channelId, messageId] = match;
+                if (guildId !== msg.guildId || !msg.member) return;
+
+                const channel = await msg.guild.channels.fetch(channelId).catch(() => null);
+                if (!channel?.isTextBased() || !canReadChannel(channel, msg.member)) return;
 
                 await msg.reply({ embeds: [(await mkMessageReferenceEmbed({channelId, messageId}, { color: PredefinedColors.Fuchsia })).embed] });
             })();
 
             await (async function () {
-                const regex = /https?:\/\/(?:www\.)?github\.com\/([^\/\s]+)\/([^\/\s\]\)\?#]+)(?:\/|$|\?)/i;;
+                const regex = /https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)/i;
                 const match = msg.content.match(regex);
                 if (!match) return;
 
                 let [, owner, repo] = match;
 
-                repo = repo.replace(/\.git$/, '').split('?')[0];
+                repo = repo.replace(/\.+$/, '').replace(/\.git$/, '');
+                if (!repo) return;
 
                 try {
                     const givenStar = await starRepository(owner, repo);

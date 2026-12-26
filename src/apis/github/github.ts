@@ -117,10 +117,10 @@ async function starred(org: string, repo: string) {
 export async function starRepository(org: string, repo: string, unstar = false): Promise<boolean> {
     try {
         if (await starred(org, repo) == true) return false;
-        await request(`${BaseUrl}/user/starred/${org}/${repo}`, unstar ? 'DELETE' : 'PUT');
+        const res = await request(`${BaseUrl}/user/starred/${org}/${repo}`, unstar ? 'DELETE' : 'PUT');
+        return res.httpResponseCode == 204;
     } catch (e) {
         logError('stdwarn', e, 'GitHub repo starring service');
         return false;
     }
-    return true;
 }

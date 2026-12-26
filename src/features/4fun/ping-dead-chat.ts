@@ -69,7 +69,10 @@ export const actionPing: Action<MessageEventCtx> = {
                 if (hour >= 10 && hour < 20) {
                     if (await db.deadchat.count() == DeadChatQuestions.length) {
                         await msg.channel.send(`${cfg.hierarchy.developers.allowedUsers.map(m.user).join(', ')} pytania wam się skończyły kurna!!!`);
-                        await msg.channel.send(`${m.role(DEAD_CHAT_ROLE_ID)} a wy matoły to wstajecie, myślicie że wam popuszczę????`);
+                        await msg.channel.send({
+                            content: `${m.role(DEAD_CHAT_ROLE_ID)} a wy matoły to wstajecie, myślicie że wam popuszczę????`,
+                            allowedMentions: { roles: [DEAD_CHAT_ROLE_ID] },
+                        });
                         return;
                     }
 
@@ -79,7 +82,10 @@ export const actionPing: Action<MessageEventCtx> = {
                     } while (await db.deadchat.had(question));
 
                     await db.deadchat.add(question);
-                    msg.channel.send(`${m.role(DEAD_CHAT_ROLE_ID)} ${capitalizeFirst(question)}${question.endsWith('?') ? '' : '?'}`);
+                    msg.channel.send({
+                        content: `${m.role(DEAD_CHAT_ROLE_ID)} ${capitalizeFirst(question)}${question.endsWith('?') ? '' : '?'}`,
+                        allowedMentions: { roles: [DEAD_CHAT_ROLE_ID] },
+                    });
                 }
             }, DEAD_CHAT_AUTO_WAIT_INTERVAL * 1000);
         },

@@ -47,9 +47,10 @@ export const pollsModerator: Action<MessageEventCtx> = {
                 !lastMessage ||
                 Date.now() - lastMessage.createdTimestamp >= 30 * 60 * 1000
             ) {
-                await msg.channel.send(
-                    `${msg.poll?.question.text ?? 'nowa ankieta guys! ^^^'} ${m.role('1511009438994141194')}`
-                );
+                await msg.channel.send({
+                    content: `${msg.poll?.question.text ?? 'nowa ankieta guys! ^^^'} ${m.role('1511009438994141194')}`,
+                    allowedMentions: { roles: ['1511009438994141194'] },
+                });
             }
 
             const thread = await msg.startThread({

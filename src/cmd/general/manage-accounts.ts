@@ -84,6 +84,8 @@ export default {
         const filter = (i: ButtonInteraction | StringSelectMenuInteraction) => [...altAccs, mainAcc].filter(Boolean).map(u => u!.id).includes(i.user.id);
         const collector = msg.createMessageComponentCollector<ComponentType.Button | ComponentType.StringSelect>({ filter, time: 90000 });
 
+        let leavingUserId: string | null = null;
+
         collector.on('collect', async (i) => {
             if (i.customId !== 'add-external-account-user-sel') i.deferUpdate();
 
@@ -113,6 +115,8 @@ export default {
                     });
                 }
 
+                leavingUserId = i.user.id;
+
                 await msg.edit({
                     embeds: [
                         api.log.getWarnEmbed(
@@ -135,11 +139,14 @@ export default {
                     ]
                 })
             } else if (i.customId == 'leave-group-final' && i.isButton()) {
-                db.runSql("DELETE FROM alternative_accounts WHERE alternative_account = ?", [i.user.id]);
+                if (i.user.id !== leavingUserId || i.user.id === api.executor.id) return;
+
+                const removed = await db.runSql("DELETE FROM alternative_accounts WHERE alternative_account = ?", [i.user.id]);
+                if (!removed.changes) return;
 
                 // very scary
-                db.reset.all(i.user.id);
-                addLvlRole(i.guild!, 1, i.user.id);
+                await db.reset.all(i.user.id);
+                await addLvlRole(i.guild!, 1, i.user.id);
 
                 return await msg.edit({
                     embeds: [

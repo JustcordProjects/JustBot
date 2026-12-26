@@ -16,22 +16,27 @@ export async function reminderHandler() {
         for (const reminder of await db.reminders.getReminders()) {
             if (reminder.timestamp > Date.now()) continue;
 
-            await general.send({
-                embeds: [
-                    new ReplyEmbed()
-                        .setTitle("💡 Przypomnienie!")
-                        .setDescription(
-                            `Pragnę przypomnieć szanownemu użytkownikowi o tym, że nadszedł czas wykonania pewnej czynności. A ta czynność to:\n\n` +
-                            reminder.reminder
-                                .split('\n')
-                                .map((l) => `> ${l}`)
-                                .join('\n')
-                        )
-                        .setColor(PredefinedColors.Gold)
-                ],
-                content: m.user(reminder.for_user),
-            });
-            await db.reminders.deleteReminder(reminder.id);
+            try {
+                await general.send({
+                    embeds: [
+                        new ReplyEmbed()
+                            .setTitle("💡 Przypomnienie!")
+                            .setDescription(
+                                `Pragnę przypomnieć szanownemu użytkownikowi o tym, że nadszedł czas wykonania pewnej czynności. A ta czynność to:\n\n` +
+                                reminder.reminder
+                                    .split('\n')
+                                    .map((l) => `> ${l}`)
+                                    .join('\n')
+                                    .slice(0, 3500)
+                            )
+                            .setColor(PredefinedColors.Gold)
+                    ],
+                    content: m.user(reminder.for_user),
+                });
+                await db.reminders.deleteReminder(reminder.id);
+            } catch (e) {
+                logError('stdwarn', e, `Reminder handler (id ${reminder.id})`);
+            }
         }
     } catch (e) {
         logError('stdwarn', e, 'Reminder handler');

@@ -45,6 +45,10 @@ export default {
             return api.log.replyError(api, 'Błąd', 'Nie możesz zostać swoim altem będąc jednocześnie swoim głównym kontem.');
         }
 
+        if (await db.selectOne('SELECT 1 FROM alternative_accounts WHERE alternative_account = ?', [primary.id])) {
+            return api.log.replyError(api, 'Błąd', 'To konto jest już czyimś altem.');
+        }
+
         const buildRow = (confirmId: string, cancelId: string) => {
             const confirm = new dsc.ButtonBuilder()
                 .setCustomId(confirmId)
@@ -133,23 +137,41 @@ export default {
 
                 collector.stop();
 
-                const userInventory = new User(api.invoker.id);
-                await db.runSql('INSERT INTO alternative_accounts VALUES (?, ?);', [primary.id, api.invoker.id]);
-                const user_primary = new User(primary.id);
+                await interaction.deferUpdate();
 
-                // leveling
-                user_primary.leveling.addXP(await userInventory.leveling.getXP());
-                addLvlRole(api.invoker.member!.guild, xpToLevel(await user_primary.leveling.getXP()), api.invoker.member!.id);
+                const linked = await db.transaction(async () => {
+                    const conflict = await db.selectOne(
+                        'SELECT 1 FROM alternative_accounts WHERE alternative_account IN (?, ?) OR primary_account = ?',
+                        [api.invoker.id, primary.id, api.invoker.id],
+                    );
+                    if (conflict) return false;
 
-                // economy
-                const economyBalance = await userInventory.economy.getBalance();
-                user_primary.economy.addBankMoney(economyBalance.bank.add(economyBalance.wallet));
+                    const source = new User(api.invoker.id);
+                    const xp = await source.leveling.getXP();
+                    const balance = await source.economy.getBalance();
+                    const prestige = await source.prestige.getPoints();
 
-                // prestige
-                user_primary.prestige.addPoints(await userInventory.prestige.getPoints());
+                    await db.runSql('INSERT INTO alternative_accounts VALUES (?, ?);', [primary.id, api.invoker.id]);
 
-                // very scary
-                await db.reset.all(api.invoker.id);
+                    const target = new User(primary.id);
+                    await target.leveling.addXP(xp);
+                    await target.economy.addBankMoney(balance.bank.add(balance.wallet));
+                    await target.prestige.addPoints(prestige);
+
+                    // very scary
+                    await db.reset.all(api.invoker.id);
+                    return true;
+                });
+
+                if (!linked) {
+                    await response.edit({
+                        embeds: [api.log.getErrorEmbed('Błąd', 'Któreś z tych kont zostało w międzyczasie połączone. Nic nie zmieniono.')],
+                        components: [],
+                    });
+                    return;
+                }
+
+                await addLvlRole(api.invoker.member!.guild, xpToLevel(await new User(primary.id).leveling.getXP()), api.invoker.member!.id);
 
                 await response.edit({
                     embeds: [

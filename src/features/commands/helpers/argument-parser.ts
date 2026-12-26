@@ -5,6 +5,7 @@ import * as dsc from 'discord.js';
 import parseTimestamp from '@/util/parse-timestamp.ts';
 import findCommand from '@/util/cmd/find-command.ts';
 import User from '@/apis/db/user.ts';
+import { canReadChannel } from '@/util/can-read-channel.ts';
 import Money from '@/util/money.ts';
 import { NumberParseError } from '@/util/math/parse.ts';
 
@@ -50,13 +51,17 @@ async function parseMessage(raw: string, context?: ParserContext): Promise<dsc.M
         const match = raw.match(/https?:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/channels\/(\d+)\/(\d+)\/(\d+)/);
         if (!match) return null;
 
-        const [_url, _guildId, channelId, messageId] = match;
+        const [_url, guildId, channelId, messageId] = match;
 
         const guild = context?.guild ?? context?.msg?.guild;
-        if (!guild) return null;
+        if (!guild || guild.id !== guildId) return null;
+
+        const userId = context?.msg?.author.id ?? context?.interaction?.user.id;
+        if (!userId) return null;
+        const member = await guild.members.fetch(userId);
 
         const channel = await guild.channels.fetch(channelId);
-        if (!channel || !channel.isTextBased()) return null;
+        if (!channel || !channel.isTextBased() || !canReadChannel(channel, member)) return null;
 
         return await (channel as dsc.TextChannel | dsc.ThreadChannel).messages.fetch(messageId);
     } catch {
@@ -158,6 +163,8 @@ async function tryParseArg(
                 const balance = await new User(invokerId).economy.getBalance();
                 const sourceMoney = type.source == 'wallet' ? balance.wallet : balance.bank;
 
+                if ((input == 'all' || input.endsWith('%')) && sourceMoney.isNegative()) return null;
+
                 if (input == 'all') {
                     return { ...decl, type, value: sourceMoney.clone() } as CommandValuableArgument;
                 }
@@ -171,9 +178,8 @@ async function tryParseArg(
             }
 
             try {
-                const parsedMoney = parseFloat(raw.value);
-                if (parsedMoney < 0) return null;
                 const parsed = Money.parse(raw.value);
+                if (parsed.isNegative()) return null;
                 return { ...decl, type, value: parsed } as CommandValuableArgument;
             } catch (e) {
                 if (e instanceof NumberParseError) return null;

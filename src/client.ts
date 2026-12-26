@@ -1,6 +1,7 @@
 import * as dsc from 'discord.js';
 
 export const client = new dsc.Client({
+    allowedMentions: { parse: ['users'], repliedUser: true },
     intents: [
         dsc.GatewayIntentBits.DirectMessages,
         dsc.GatewayIntentBits.GuildMessages,

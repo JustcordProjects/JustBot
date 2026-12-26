@@ -32,6 +32,10 @@ export type CooldownCheckResult = CooldownReady | CooldownWaiting;
 
 type CooldownKey = keyof typeof CooldownMap;
 
+function toCents(value: number | bigint | undefined | null): bigint {
+    return typeof value == 'bigint' ? value : BigInt(Math.round(value ?? 0));
+}
+
 export default class User {
     readonly id: string;
 
@@ -159,8 +163,8 @@ export default class User {
                 [this.id],
             );
             return {
-                wallet: Money.fromCents(BigInt(Math.round(row?.wallet_money ?? 0))),
-                bank: Money.fromCents(BigInt(Math.round(row?.bank_money ?? 0))),
+                wallet: Money.fromCents(toCents(row?.wallet_money)),
+                bank: Money.fromCents(toCents(row?.bank_money)),
             };
         },
 
