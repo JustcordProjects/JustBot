@@ -61,7 +61,7 @@ export default {
     permissions: CommandPermissions.everyone(),
 
     async execute(api) {
-        const receiver = api.getTypedArg('receiver', 'string')?.value!.trim().toLowerCase();
+        const receiver = api.getTypedArg('receiver', 'string')?.value.trim().toLowerCase();
         const contentArg = api.getTypedArg('content', 'string')?.value!;
 
         const COOLDOWN_MS = 10 * 60 * 1000;
